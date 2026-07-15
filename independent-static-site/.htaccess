@@ -1,0 +1,61 @@
+# =============================================================================
+# carolinarcuellar.com — Apache configuration for the static site
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Canonical host + protocol: force https:// and non-www (matches the
+# reference domain https://carolinarcuellar.com/ used throughout this site).
+# If the site should instead canonicalize to www, swap the two rules below.
+# -----------------------------------------------------------------------------
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Force HTTPS
+  RewriteCond %{HTTPS} off
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Force non-www
+  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+  RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
+  # ---------------------------------------------------------------------------
+  # Optional clean-URL support (extension-less URLs), disabled by default.
+  # Every internal link in this site currently points at an explicit .html
+  # file and that is left unchanged (see MIGRATION_NOTES.md) — these rules
+  # are provided only in case clean URLs are wanted later. To enable, remove
+  # the leading "#" from the two RewriteCond/RewriteRule lines below.
+  # ---------------------------------------------------------------------------
+  # RewriteCond %{REQUEST_FILENAME}.html -f
+  # RewriteRule ^([^.]+)$ $1.html [L]
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# Custom error page
+# -----------------------------------------------------------------------------
+ErrorDocument 404 /404.html
+
+# -----------------------------------------------------------------------------
+# Prevent directory listing (e.g. /images/, /css/, /galeria/ browsable index)
+# -----------------------------------------------------------------------------
+Options -Indexes
+
+# -----------------------------------------------------------------------------
+# Basic static-asset caching (safe defaults; skipped entirely if mod_expires
+# isn't available on the host, per rule 11 no aggressive optimization here).
+# -----------------------------------------------------------------------------
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/jpeg "access plus 1 month"
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType text/css "access plus 1 week"
+  ExpiresByType application/javascript "access plus 1 week"
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# Block access to non-site files that shouldn't be served
+# -----------------------------------------------------------------------------
+<FilesMatch "\.(md)$">
+  Require all denied
+</FilesMatch>
