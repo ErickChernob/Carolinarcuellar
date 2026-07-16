@@ -358,3 +358,17 @@ background-image paint bug in the slider requiring an architectural
 rewrite of `js/slider.js`, and a `flex-shrink` bug in the homepage's
 rotate-90° full-bleed hero technique that only manifested at
 portrait/mobile viewport ratios.
+
+---
+
+## 12. Mobile nav, lightbox, and carousel-transition fixes
+
+A further QA pass fixed three more pre-existing bugs: the mobile nav
+menu wrapping into a 2-row horizontal layout instead of stacking
+vertically (a Webflow boilerplate `!important` rule was winning over the
+custom flex layout once the menu opened), the lightbox's focused image
+never appearing on top of the dark overlay (`.w-lightbox-view` ships with
+`opacity: 0` and nothing was ever setting it back to `1`), and a brief
+scan-line artifact during the homepage hero's slide transition (switched
+to `translate3d`/`backface-visibility: hidden` for proper GPU layer
+promotion). See `FINAL_QA_REPORT.md` §13 for full detail.

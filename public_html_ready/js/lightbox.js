@@ -166,6 +166,11 @@
     backdrop.classList.add("lightbox-open");
     backdrop.style.opacity = "1";
     backdrop.style.display = "block";
+    // .w-lightbox-view ships with opacity:0 in webflow.css — Webflow's own
+    // runtime sets this to 1 once the lightbox opens, but this replacement
+    // never did, leaving the (fully loaded, correctly sized) image invisible
+    // behind the backdrop.
+    viewEl.style.opacity = "1";
     document.body.classList.add("w-lightbox-noscroll");
     container.focus();
   }

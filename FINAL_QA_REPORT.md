@@ -448,6 +448,27 @@ changes.
 
 ---
 
+## 13. Mobile nav, lightbox, and carousel-transition fixes
+
+A third follow-up review found and fixed three more real, pre-existing
+bugs, reported against the live reference site. Verified against a real
+Apache+HTTPS instance; re-ran the aspect-ratio sweep (1,193 renders, 0
+mismatches), the 34-page console/error sweep (0 failures), and the
+interaction sweep (0 errors) after these changes, confirming no
+regressions.
+
+| # | Symptom | Root cause | Fix |
+|---|---|---|---|
+| 1 | Mobile nav menu rendered as a 2-row horizontal wrap instead of a vertical single-column list | The generic Webflow boilerplate rule `[data-nav-menu-open] { display: block !important; }` (`css/webflow.css`) wins over the custom `.nav-menu { display: flex }` rule once the mobile menu is open. With the container falling back to plain `display: block`, its `.nav-link` children (`display: inline-block`) wrap left-to-right like text instead of stacking. | Added `.nav-menu[data-nav-menu-open] { display: flex !important; }` plus `flex-direction: column; align-items: stretch;` on `.nav-menu` inside the existing 991px breakpoint block in `css/carolinarcuellar.webflow.css` — high enough specificity, and matching `!important`, to win over the boilerplate rule. |
+| 2 | Clicking a gallery thumbnail opened the dark lightbox overlay, but the focused image itself never appeared | `.w-lightbox-view` (the element wrapping the focused image) ships with `opacity: 0` in the base `css/webflow.css`. On genuine Webflow sites, Webflow's own runtime JS sets this to `1` once the lightbox opens; the hand-written `js/lightbox.js` replacement never did, so the image — despite loading correctly, at the right size, in the right place — stayed invisible behind the backdrop. | Added `viewEl.style.opacity = "1";` in `openLightbox()` in `js/lightbox.js`. Verified across 4 different images on 3 different gallery pages. |
+| 3 | Brief horizontal scan-line/tearing artifact during the homepage hero carousel's slide transition | The hero uses a "rotate the whole container 90°" full-bleed technique (`.the_slider { transform: rotate(90deg) }`); each slide is a large full-viewport `background-size: cover` layer that is itself animated via its own `transform: translateX()` and also contains a static counter-rotated child (`transform: rotate(-90deg)`). This nested-transform + large-layer combination is a known trigger for Chromium GPU tiling/rasterization seams during animation — the compositor re-rasterizes the huge rotated bitmap in tiles each frame instead of repositioning a single cached layer. | Switched the per-slide transition in `js/slider.js` from 2D `translateX()` to 3D `translate3d()`, and added `backface-visibility: hidden` to each slide — both force the browser to commit each slide to its own stable GPU compositor layer instead of re-rasterizing it in place every frame. |
+
+Files changed: `css/carolinarcuellar.webflow.css`, `js/slider.js`,
+`js/lightbox.js` (in both `independent-static-site/` and
+`public_html_ready/`). `public_html_ready.zip` rebuilt and re-verified.
+
+---
+
 ## Summary
 
 - **Webflow JS runtime dependency: fully removed and re-confirmed absent.**

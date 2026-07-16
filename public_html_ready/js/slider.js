@@ -79,6 +79,16 @@
       slide.style.height = "100%";
       slide.style.transition = "transform " + duration + "ms " + easing;
       slide.style.willChange = "transform";
+      // Force each slide onto its own stable GPU compositor layer with a
+      // real 3D transform. Without this, a slide that both sits inside a
+      // statically-rotated ancestor (the homepage hero's rotate(90deg)
+      // full-bleed trick) and is itself animated via a large, full-viewport
+      // background-image can show brief horizontal tearing/scan-line
+      // artifacts mid-transition — the compositor re-rasterizes the huge
+      // rotated bitmap in tiles each frame instead of just repositioning a
+      // cached layer. backface-visibility:hidden avoids a matching seam
+      // artifact on the counter-rotated content inside each slide.
+      slide.style.backfaceVisibility = "hidden";
     });
 
     function activateOnEnterOrSpace(el, handler) {
@@ -123,7 +133,11 @@
 
     function render() {
       slides.forEach(function (slide, i) {
-        slide.style.transform = "translateX(" + offsetFor(i) * 100 + "%)";
+        // translate3d (not translateX) so the browser commits this to a
+        // real 3D compositor layer rather than a cheaper 2D-only repaint
+        // path — see the backfaceVisibility comment above for why that
+        // matters here.
+        slide.style.transform = "translate3d(" + offsetFor(i) * 100 + "%, 0, 0)";
       });
       dots.forEach(function (dot, i) {
         dot.classList.toggle("w-active", i === current);

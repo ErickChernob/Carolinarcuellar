@@ -1003,6 +1003,20 @@
 
   .nav-menu {
     background-color: #fff;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* The generic Webflow boilerplate rule `[data-nav-menu-open] { display:
+     block !important; }` (css/webflow.css) otherwise wins over `.nav-menu`'s
+     `display: flex` when the mobile menu is open, and since `.nav-link` is
+     `display: inline-block`, the links then wrap left-to-right like text
+     instead of stacking one per row. Re-assert flex (with matching
+     `!important`, required to outweigh the boilerplate rule's own
+     `!important` at equal specificity) so the column layout actually
+     applies while open. */
+  .nav-menu[data-nav-menu-open] {
+    display: flex !important;
   }
 
   .menu-button.w--open {
