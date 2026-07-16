@@ -1,6 +1,5 @@
-# Build artifacts derived from independent-static-site/ — reproducible from
-# source and too large for standard GitHub limits (public_html_ready.zip
-# alone is ~280MB; GitHub rejects any single file over 100MB by default).
-# Delivered to the user directly rather than committed to history.
-public_html_ready/
+# The zip itself is a packaging convenience (~280MB single file, over
+# GitHub's 100MB per-file limit) — not committed. The uncompressed
+# public_html_ready/ folder IS committed (no individual file inside it
+# exceeds the limit; largest is ~1.7MB).
 public_html_ready.zip
