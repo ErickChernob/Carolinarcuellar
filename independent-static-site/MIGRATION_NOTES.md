@@ -343,3 +343,18 @@ Gallery leaves (22): `galeria/artistica.html`, `catalogo.html`, `deportiva.html`
 
 All 33 were touched by the SEO/alt-text/Webflow-removal passes; all 33 were
 included in the final automated test sweep (§7).
+
+---
+
+## 11. Post-launch image-distortion / image-loading bug fixes
+
+A later QA pass found and fixed four real, pre-existing bugs causing
+image distortion and non-loading carousel slides — none introduced by
+this migration, all present in the original exported CSS/JS. See
+`FINAL_QA_REPORT.md` §12 for full root-cause analysis and fixes. Summary:
+missing `height: auto`/`width: auto` on several image classes (logo,
+social icons, gallery images, a homepage subtitle image), a Chromium
+background-image paint bug in the slider requiring an architectural
+rewrite of `js/slider.js`, and a `flex-shrink` bug in the homepage's
+rotate-90° full-bleed hero technique that only manifested at
+portrait/mobile viewport ratios.

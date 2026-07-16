@@ -30,15 +30,56 @@
     var timer = null;
     var dots = [];
 
-    // Deliberately keep the mask/slide layout model Webflow's own CSS already
-    // defines (mask: display:block + white-space:nowrap; slide: inline-block,
-    // width:100%) rather than switching to flex. Several pages size the
-    // slider/mask height via percentage-of-auto chains (e.g. .slider-2 is
-    // height:auto, .mask-2 is height:100%) that only resolve correctly with
-    // that original inline-block content-flow model; forcing display:flex
-    // here collapsed those heights to 0 in testing.
-    mask.style.transition = "transform " + duration + "ms " + easing;
-    mask.style.willChange = "transform";
+    // Each slide is individually positioned/animated (position:absolute,
+    // its own transform) rather than laying slides out side-by-side via
+    // inline-block + white-space:nowrap and sliding a shared mask.
+    //
+    // That side-by-side approach (closer to Webflow's own default CSS)
+    // was tried first, but hits a real Chromium rendering bug: only the
+    // slide that is first in DOM order at layout time gets its
+    // background-image painted; every other slide — despite having a
+    // fully resolved, successfully-decoded background-image and correct
+    // computed position after the transform — never paints until forced
+    // to become the first DOM child. Confirmed this is specifically about
+    // pre-transform layout position (not image loading/decoding, not a
+    // stale-paint/compositing issue fixable with will-change or a forced
+    // reflow): promoting a later slide to be the first DOM child renders
+    // it correctly immediately.
+    //
+    // Anchoring every slide at the mask's origin (position:absolute;
+    // top:0; left:0) so none of them sit outside the mask's pre-transform
+    // bounds avoids the bug entirely, while keeping the same visual
+    // slide/push transition (each slide's own transform, not the mask's,
+    // now carries the animation).
+    // Some pages size the mask via a content-based auto-height chain
+    // (e.g. .slider-2 is height:auto, .mask-2 is height:100% of that) that
+    // depends on the slides still being in normal document flow. Taking
+    // them out of flow via position:absolute below would collapse that
+    // chain to 0 height, so capture the mask's natural in-flow height
+    // first and lock it in explicitly before repositioning anything.
+    //
+    // Use offsetHeight, not getBoundingClientRect().height: some sliders
+    // (the homepage hero) sit inside an ancestor rotated 90deg via CSS
+    // transform, and getBoundingClientRect reports the post-transform,
+    // screen-space box (width/height swapped relative to local CSS
+    // layout space), which would lock in the wrong axis. offsetHeight
+    // always reflects the element's own local layout box, unaffected by
+    // any ancestor transform.
+    var naturalHeight = mask.offsetHeight;
+    if (naturalHeight > 0) {
+      mask.style.height = naturalHeight + "px";
+    }
+
+    mask.style.position = mask.style.position || "relative";
+    slides.forEach(function (slide) {
+      slide.style.position = "absolute";
+      slide.style.top = "0";
+      slide.style.left = "0";
+      slide.style.width = "100%";
+      slide.style.height = "100%";
+      slide.style.transition = "transform " + duration + "ms " + easing;
+      slide.style.willChange = "transform";
+    });
 
     function activateOnEnterOrSpace(el, handler) {
       el.addEventListener("keydown", function (e) {
@@ -67,8 +108,23 @@
       });
     }
 
+    function offsetFor(i) {
+      var diff = i - current;
+      if (infinite) {
+        // Shortest signed distance around the loop, so wrapping from the
+        // last slide to the first (or vice versa) animates the short way
+        // instead of sliding all the way back across every slide.
+        var n = slides.length;
+        if (diff > n / 2) diff -= n;
+        if (diff < -n / 2) diff += n;
+      }
+      return diff;
+    }
+
     function render() {
-      mask.style.transform = "translateX(-" + current * 100 + "%)";
+      slides.forEach(function (slide, i) {
+        slide.style.transform = "translateX(" + offsetFor(i) * 100 + "%)";
+      });
       dots.forEach(function (dot, i) {
         dot.classList.toggle("w-active", i === current);
       });

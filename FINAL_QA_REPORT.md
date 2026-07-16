@@ -424,6 +424,30 @@ it** — extract, point Apache at it, done.
 
 ---
 
+## 12. Post-launch image-distortion / image-loading QA pass
+
+A follow-up review found and fixed four additional bugs, all real and all
+pre-existing in the original CSS/markup (none introduced by the earlier
+migration work above). Verified against a live Apache+HTTPS instance at
+1440/1024/768/480px, with an exhaustive automated aspect-ratio sweep
+(1,193 image renders across 33 pages × 4 widths) and a horizontal-overflow
+sweep (204 page×width combinations) both showing 0 issues after the fixes.
+
+| # | Symptom | Root cause | Fix |
+|---|---|---|---|
+| 1 | Logo, social icons, gallery images, and a homepage subtitle image (`Sweet-and-fun.png`) rendered stretched/squashed at some breakpoints | CSS set only one dimension (e.g. `width: 100%`) on the element while leaving the other unset. Browsers only auto-compute an aspect-ratio-preserving size from the HTML `width`/`height` attributes when *neither* dimension is CSS-constrained; with one dimension pinned by CSS, the other silently fell back to the raw HTML attribute as a fixed pixel value instead of scaling with it. | Added the missing `height: auto` (or `width: auto`) to each affected rule: `.navbarlogo.iso`, `.socialicon`, `.ingalleryimg`, `.image-8`, `.image-10`, `.main_logo`, plus a new `.homesubtitle img { height: auto; }` rule. |
+| 2 | Only the first hero/gallery-hub slide ever displayed; the rest were empty gray boxes | Chromium-specific rendering bug: when slides are laid out side-by-side (`display:inline-block`) and a shared mask is translated to bring each one into view, only the slide that was *first in DOM order at layout time* ever gets its `background-image` painted — every other slide never paints, regardless of correct computed styles or successfully decoded image data. | Rewrote `js/slider.js` so every slide is individually `position: absolute; top:0; left:0`, anchored at the mask's origin, and animated via its own `transform: translateX()` — this keeps every slide's pre-transform layout position identical (avoiding the bug) while preserving the same slide/push visual transition. |
+| 3 | "Sweet and fun authentic love + pretty smiles" script text on the portfolio page appeared visually distorted | This is a raster image (`Sweet-and-fun.png`), not live text — fonts were confirmed loading correctly (ruled out as a cause). The image was hit by the same missing-`height:auto` bug as #1. | Same fix as #1 (`.homesubtitle img { height: auto; }`). |
+| 4 | Homepage hero slider appeared visually corrupted/stacked specifically at portrait/mobile viewports (e.g. 480×900), while working fine on wide desktop viewports | The homepage hero uses a "rotate the whole container 90°" full-bleed technique (`.the_slider { width:100vh; height:100vw; transform:rotate(90deg) }`, each slide counter-rotated back). Its containing `.slider_wrapper` is `display:flex` with no `flex-shrink:0`, so whenever the viewport is taller than it is wide, flex-shrink squeezes `.the_slider`'s pre-rotation width down to fit the visible container width — corrupting the rotated-box geometry the whole technique depends on. This was compounded by a bug in the fix for #2: the mask-height-lock logic used `getBoundingClientRect()`, which reports post-transform (screen-space) dimensions, reading the wrong axis entirely on a 90°-rotated ancestor. | Added `flex-shrink: 0;` to `.the_slider`. Changed the mask natural-height capture in `js/slider.js` to use `offsetHeight` instead of `getBoundingClientRect().height` — `offsetHeight` always reflects an element's own local layout box, unaffected by any ancestor CSS transform. |
+
+Files changed: `css/carolinarcuellar.webflow.css`, `js/slider.js` (both in
+`independent-static-site/` and `public_html_ready/`, kept identical).
+`public_html_ready.zip` was rebuilt and re-verified (fresh extraction,
+diffed against source, spot-checked for both fixes present) after these
+changes.
+
+---
+
 ## Summary
 
 - **Webflow JS runtime dependency: fully removed and re-confirmed absent.**

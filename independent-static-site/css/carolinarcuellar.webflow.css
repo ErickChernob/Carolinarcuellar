@@ -117,6 +117,7 @@
 
 .navbarlogo.iso {
   max-width: none;
+  width: auto;
   height: 50px;
 }
 
@@ -215,6 +216,10 @@
   padding-top: 16px;
   padding-bottom: 16px;
   display: flex;
+}
+
+.homesubtitle img {
+  height: auto;
 }
 
 .heading {
@@ -416,6 +421,7 @@
 .socialicon {
   width: 50px;
   max-width: none;
+  height: auto;
   margin-right: 16px;
 }
 
@@ -498,6 +504,7 @@
 
 .ingalleryimg {
   width: 100%;
+  height: auto;
   display: inline-block;
 }
 
@@ -570,6 +577,7 @@
 }
 
 .image-8 {
+  width: auto;
   height: 20px;
 }
 
@@ -660,6 +668,7 @@
 .image-10 {
   opacity: 1;
   width: 100%;
+  height: auto;
   position: relative;
 }
 
@@ -740,6 +749,7 @@
   width: 100vh;
   height: 100vw;
   transform: rotate(90deg);
+  flex-shrink: 0;
 }
 
 .slider_content_wrapper {
@@ -785,6 +795,7 @@
 
 .main_logo {
   width: 40%;
+  height: auto;
 }
 
 .slider_content_3 {
