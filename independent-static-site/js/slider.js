@@ -40,6 +40,15 @@
     mask.style.transition = "transform " + duration + "ms " + easing;
     mask.style.willChange = "transform";
 
+    function activateOnEnterOrSpace(el, handler) {
+      el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handler();
+        }
+      });
+    }
+
     if (navContainer) {
       slides.forEach(function (_, i) {
         var dot = document.createElement("div");
@@ -47,10 +56,12 @@
         dot.setAttribute("role", "button");
         dot.setAttribute("tabindex", "0");
         dot.setAttribute("aria-label", "Mostrar diapositiva " + (i + 1));
-        dot.addEventListener("click", function () {
+        var activateDot = function () {
           goTo(i);
           restartAutoplay();
-        });
+        };
+        dot.addEventListener("click", activateDot);
+        activateOnEnterOrSpace(dot, activateDot);
         navContainer.appendChild(dot);
         dots.push(dot);
       });
@@ -98,16 +109,26 @@
     }
 
     if (leftArrow) {
-      leftArrow.addEventListener("click", function () {
+      leftArrow.setAttribute("role", "button");
+      leftArrow.setAttribute("tabindex", "0");
+      leftArrow.setAttribute("aria-label", "Diapositiva anterior");
+      var activatePrev = function () {
         prev();
         restartAutoplay();
-      });
+      };
+      leftArrow.addEventListener("click", activatePrev);
+      activateOnEnterOrSpace(leftArrow, activatePrev);
     }
     if (rightArrow) {
-      rightArrow.addEventListener("click", function () {
+      rightArrow.setAttribute("role", "button");
+      rightArrow.setAttribute("tabindex", "0");
+      rightArrow.setAttribute("aria-label", "Siguiente diapositiva");
+      var activateNext = function () {
         next();
         restartAutoplay();
-      });
+      };
+      rightArrow.addEventListener("click", activateNext);
+      activateOnEnterOrSpace(rightArrow, activateNext);
     }
 
     // Basic touch swipe support.

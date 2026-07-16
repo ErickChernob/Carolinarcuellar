@@ -49,16 +49,19 @@
     leftBtn = document.createElement("div");
     leftBtn.className = "w-lightbox-control w-lightbox-left";
     leftBtn.setAttribute("role", "button");
+    leftBtn.setAttribute("tabindex", "0");
     leftBtn.setAttribute("aria-label", "Imagen anterior");
 
     rightBtn = document.createElement("div");
     rightBtn.className = "w-lightbox-control w-lightbox-right";
     rightBtn.setAttribute("role", "button");
+    rightBtn.setAttribute("tabindex", "0");
     rightBtn.setAttribute("aria-label", "Siguiente imagen");
 
     closeBtn = document.createElement("div");
     closeBtn.className = "w-lightbox-control w-lightbox-close";
     closeBtn.setAttribute("role", "button");
+    closeBtn.setAttribute("tabindex", "0");
     closeBtn.setAttribute("aria-label", "Cerrar");
 
     stripEl = document.createElement("div");
@@ -72,16 +75,27 @@
     backdrop.appendChild(container);
     document.body.appendChild(backdrop);
 
-    leftBtn.addEventListener("click", function (e) {
-      e.stopPropagation();
+    function onActivate(el, handler) {
+      el.addEventListener("click", function (e) {
+        e.stopPropagation();
+        handler();
+      });
+      el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopPropagation();
+          handler();
+        }
+      });
+    }
+
+    onActivate(leftBtn, function () {
       show(currentIndex - 1);
     });
-    rightBtn.addEventListener("click", function (e) {
-      e.stopPropagation();
+    onActivate(rightBtn, function () {
       show(currentIndex + 1);
     });
-    closeBtn.addEventListener("click", function (e) {
-      e.stopPropagation();
+    onActivate(closeBtn, function () {
       closeLightbox();
     });
     backdrop.addEventListener("click", function (e) {
@@ -115,8 +129,17 @@
       thumbImg.alt = "";
       thumb.appendChild(thumbImg);
       thumbWrap.appendChild(thumb);
+      thumbWrap.setAttribute("role", "button");
+      thumbWrap.setAttribute("tabindex", "0");
+      thumbWrap.setAttribute("aria-label", "Mostrar imagen " + (i + 1) + " de " + currentGroup.length);
       thumbWrap.addEventListener("click", function () {
         show(i);
+      });
+      thumbWrap.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          show(i);
+        }
       });
       stripEl.appendChild(thumbWrap);
     });

@@ -54,6 +54,29 @@ Options -Indexes
 </IfModule>
 
 # -----------------------------------------------------------------------------
+# Compression — declared explicitly rather than relying on the host's own
+# global mod_deflate config (some shared hosts don't enable it by default).
+# Skipped entirely if mod_deflate/mod_filter isn't available.
+# -----------------------------------------------------------------------------
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript
+  AddOutputFilterByType DEFLATE application/javascript application/x-javascript application/json
+  AddOutputFilterByType DEFLATE image/svg+xml
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# Security headers safe for a static site — none of these block or interfere
+# with the site's own outbound third-party links (Instagram, Pixieset) since
+# they only govern how THIS site itself is framed/referred/type-sniffed, not
+# what it's allowed to load. Skipped entirely if mod_headers isn't available.
+# -----------------------------------------------------------------------------
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# -----------------------------------------------------------------------------
 # Block access to non-site files that shouldn't be served
 # -----------------------------------------------------------------------------
 <FilesMatch "\.(md)$">

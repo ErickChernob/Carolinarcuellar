@@ -958,7 +958,7 @@
 
   .maincontainer.acercade {
     flex-direction: column;
-    width: auto;
+    width: 100%;
     margin-top: 0;
   }
 
@@ -1129,6 +1129,8 @@
   .contactsocialcontainer.bottom {
     flex-direction: row;
     align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
     display: flex;
   }
 
@@ -1682,4 +1684,75 @@
   animation: heading-opsz-load 0.5s ease-in-out;
 }
 
+/* Bug fix (pre-existing in the original export, not a migration change):
+   .maincontainer, .maincontainer.acercade, and .experience_container are
+   all fixed at ~1100-1240px with no override between the 991px "medium"
+   breakpoint and the custom 1280px "large" breakpoint the site defines.
+   Any viewport in that ~992-1279px gap (e.g. 1024px, a common tablet-
+   landscape width) horizontally clipped this content — most visibly the
+   left-hand testimonial column on cle.html. This adds a safety max-width
+   for exactly that gap only; nothing changes above 1280px or at/below
+   991px, where the site's own rules already size these correctly. */
+@media screen and (min-width: 992px) and (max-width: 1279px) {
+  .maincontainer,
+  .experience_container {
+    width: 100%;
+    max-width: calc(100vw - 40px);
+  }
+}
+
+/* Same category of pre-existing gap: .homesubtitle has a fixed 380px
+   min-width with no override at any breakpoint, causing a small
+   (~3-5px) horizontal overflow below 380px viewports (e.g. 375px,
+   the iPhone SE width). Capped only at the point it's actually needed. */
+@media screen and (max-width: 379px) {
+  .homesubtitle {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Same category again: .parrafo.about is fixed at 540px, with a
+   width:auto override that (in the original file) only exists inside
+   the max-width:479px block, leaving the 480-767px range stuck at the
+   540px desktop width and clipping the sobre-mi.html bio text. Applying
+   the same auto width a bit earlier closes that gap; nothing changes
+   at/below 479px, where the site's own rule already does this. */
+@media screen and (max-width: 767px) {
+  .parrafo.about {
+    width: auto;
+  }
+}
+
+/* Accessibility: webflow.css sets outline:0 on several custom-JS-driven
+   controls (nav toggle, slider arrows, lightbox controls/thumbnails)
+   with no replacement focus indicator. :focus-visible only shows this
+   for keyboard focus, not mouse clicks, so nothing changes visually for
+   mouse/touch users. */
+.w-nav-button:focus-visible,
+.w-slider-arrow-left:focus-visible,
+.w-slider-arrow-right:focus-visible,
+.w-lightbox-left:focus-visible,
+.w-lightbox-right:focus-visible,
+.w-lightbox-close:focus-visible,
+.w-lightbox-item:focus-visible {
+  outline: 2px solid #2895f7;
+  outline-offset: -2px;
+}
+
+/* Accessibility: index.html and portfolio.html had no <h1> at all (their
+   "heading" content is a decorative logo/tagline image, not text). This
+   adds a screen-reader-only, visually-hidden heading — invisible, no
+   layout/visual impact, purely for heading-hierarchy/SEO correctness. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 
