@@ -372,3 +372,22 @@ never appearing on top of the dark overlay (`.w-lightbox-view` ships with
 scan-line artifact during the homepage hero's slide transition (switched
 to `translate3d`/`backface-visibility: hidden` for proper GPU layer
 promotion). See `FINAL_QA_REPORT.md` §13 for full detail.
+
+---
+
+## 13. Carousel glitch root-cause correction, and autoplay-timing fix
+
+The §12 slide-transition fix turned out to address the wrong mechanism —
+the glitch was still present. Captured the transition on video (Playwright
+recording + CPU throttling, no code changes) and found three slides'
+worth of image content visible simultaneously mid-transition, not two.
+The real cause: `js/slider.js`'s shortest-path offset calculation could
+flip an uninvolved, off-screen slide's target position between two
+extremes on every `current` change, causing it to sweep across the
+viewport at several times the normal transition speed. Fixed by only
+animating the two slides actually changing places; every other slide now
+snaps instantly with no transition. Also fixed a related but separate
+autoplay-timing bug (irregular/clustered advance intervals) caused by the
+hover-pause feature discarding elapsed countdown progress on every
+resume, plus a missing guard against leaking a duplicate timer. See
+`FINAL_QA_REPORT.md` §14 for the full investigation, evidence, and fix.

@@ -131,8 +131,24 @@
       return diff;
     }
 
-    function render() {
+    function render(previous) {
       slides.forEach(function (slide, i) {
+        // offsetFor()'s shortest-path wraparound is recomputed fresh
+        // against the new `current` on every call, independent of where a
+        // given slide was parked before. For any slide that isn't one of
+        // the two actually changing places (the outgoing/previous slide
+        // and the incoming/new current), that recomputation can flip its
+        // target from one off-screen extreme to the opposite one (e.g.
+        // -300% to +400%) — a much larger distance than the ~100% the two
+        // real slides travel. Since all slides share the same transition
+        // duration, that parked slide would animate 7x faster than the
+        // visible ones and sweep straight across the viewport as a brief
+        // flash/streak, even though it was never meant to be part of this
+        // transition. Only animate the slide(s) actually involved; snap
+        // every other (still off-screen) slide to its new resting spot
+        // instantly, with no transition.
+        var isActive = i === current || i === previous;
+        slide.style.transition = isActive ? "transform " + duration + "ms " + easing : "none";
         // translate3d (not translateX) so the browser commits this to a
         // real 3D compositor layer rather than a cheaper 2D-only repaint
         // path — see the backfaceVisibility comment above for why that
@@ -145,12 +161,13 @@
     }
 
     function goTo(index) {
+      var previous = current;
       if (infinite) {
         current = (index + slides.length) % slides.length;
       } else {
         current = Math.min(Math.max(index, 0), slides.length - 1);
       }
-      render();
+      render(previous);
     }
 
     function next() {
@@ -161,20 +178,57 @@
       goTo(current - 1);
     }
 
+    // A single fixed-delay setInterval looks simple, but hover pause/resume
+    // (mouseenter/mouseleave below) called stopAutoplay()+startAutoplay()
+    // in a way that always threw away however much of the current delay
+    // had already elapsed and started a brand new full-length countdown
+    // from scratch on every resume. Anything that visually overlaps the
+    // slider and causes the pointer to cross its DOM boundary repeatedly
+    // (e.g. the homepage's centered logo, which sits on top of the slider
+    // but is a sibling element, not a descendant, so moving across that
+    // edge fires mouseleave/mouseenter on the slider root) then keeps
+    // resetting the wait, producing irregular, unpredictable gaps between
+    // advances instead of a steady interval. It was also not guarded
+    // against being called twice in a row without an intervening stop,
+    // which — under any real-world sequence that fires two "enter"-type
+    // events back to back — would leak a second, independently-phased
+    // timer running alongside the first, producing exactly the kind of
+    // "two quick advances, then a long pause" beat pattern a pair of
+    // same-period-but-offset timers produces.
+    //
+    // Track remaining time explicitly instead: stopping records how much
+    // of the current wait was left, and starting resumes from there
+    // rather than restarting the full delay. startAutoplay() is also now
+    // idempotent (a no-op while a timer is already pending), so no
+    // sequence of calls can ever leak a second timer.
+    var remaining = delay;
+    var tickStartedAt = null;
+
     function startAutoplay() {
-      if (!autoplay || slides.length < 2) return;
-      timer = window.setInterval(next, delay);
+      if (!autoplay || slides.length < 2 || timer) return;
+      tickStartedAt = Date.now();
+      timer = window.setTimeout(function () {
+        timer = null;
+        remaining = delay;
+        next();
+        startAutoplay();
+      }, remaining);
     }
 
     function stopAutoplay() {
       if (timer) {
-        window.clearInterval(timer);
+        window.clearTimeout(timer);
         timer = null;
+        remaining = Math.max(delay - (Date.now() - tickStartedAt), 0);
       }
     }
 
+    // Explicit user interaction (arrows, dots, swipe) should always hand
+    // back a full, fresh interval before the next auto-advance, unlike the
+    // hover pause/resume above which resumes the interrupted countdown.
     function restartAutoplay() {
       stopAutoplay();
+      remaining = delay;
       startAutoplay();
     }
 

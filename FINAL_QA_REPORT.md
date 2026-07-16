@@ -467,6 +467,104 @@ Files changed: `css/carolinarcuellar.webflow.css`, `js/slider.js`,
 `js/lightbox.js` (in both `independent-static-site/` and
 `public_html_ready/`). `public_html_ready.zip` rebuilt and re-verified.
 
+**Update — §13 row 3 was an incorrect diagnosis.** The glitch was
+reported as still present after that fix; see §14 for the actual root
+cause and correct fix (the `translate3d`/`backface-visibility` change
+was harmless but did not address the real bug, since the real bug was a
+positioning-logic error, not a GPU compositing one).
+
+---
+
+## 14. Root-cause correction: carousel glitch, plus autoplay-timing fix
+
+The scan-line/analog-refresh glitch from §13 row 3 was reported as still
+present after that fix. This time, instead of theorizing, the transition
+was captured directly: Playwright's video recording combined with CDP
+`Emulation.setCPUThrottlingRate` (6x) recorded the real transition in
+slow motion without changing any animation code, and the resulting video
+was decoded frame-by-frame with `ffmpeg` and scanned computationally
+(row-by-row color-discontinuity detection via a small Node/`pngjs`
+script) for anomalous frames.
+
+**What the evidence showed:** frames mid-transition displayed **three**
+horizontal bands of distinct image content simultaneously — not just the
+two slides expected for a simple push transition. The extra band was a
+third, unrelated slide's image sweeping through the viewport.
+
+**Cross-referencing against the code confirmed the exact mechanism:**
+`offsetFor(i)` recomputes each slide's shortest-path position fresh
+against the current slide index on every call, independent of where that
+slide was previously parked. For any slide not actually involved in a
+given transition, this recalculation can flip its target from one
+off-screen extreme to the opposite one — e.g. slide 5 jumped from -300%
+to +400% (a 700% sweep) while advancing from slide 0 to slide 1, verified
+directly: `offsetFor(5, current=0) = -3`, `offsetFor(5, current=1) = +4`.
+Since every slide shared the same transition duration regardless of
+distance traveled, that parked slide moved 7x faster than the two
+actually-visible slides and swept straight across the viewport as a
+brief flash — the reported "scan-line" glitch. This is a genuine
+positioning-logic bug, not a GPU rasterization issue, which is why the
+§13 row 3 fix (real but addressing the wrong mechanism) didn't resolve
+it. Confirmed via instrumented `requestAnimationFrame` polling that
+before the fix, up to 3 slides intersected the viewport mid-transition;
+after the fix, never more than 2, across all 8 forward transitions,
+9 backward transitions, and 7 arbitrary dot-jumps tested.
+
+**Fix:** in `js/slider.js`, `render()` now takes the previous slide index
+and only applies the CSS transition to the outgoing and incoming slides;
+every other (still off-screen) slide has its transform updated instantly
+with `transition: none`, since it was never meant to move across the
+visible viewport in the first place.
+
+**Autoplay timing (a separate, second bug in the same carousel):** the
+reported "irregular, clustered" advance timing was investigated by
+instrumenting `setInterval`/`clearInterval` (and later `setTimeout`) to
+log every timer creation. With no interaction, timing was already
+perfectly regular (exactly 4000ms between advances), ruling out a
+baseline defect. However, code review found two real, related defects in
+`startAutoplay()`/`stopAutoplay()`:
+
+1. `startAutoplay()` was not idempotent — nothing prevented it from being
+   called twice without an intervening `stopAutoplay()`, which would leak
+   a second, independently-phased timer running alongside the first. Two
+   same-period timers with a phase offset produce exactly a "two
+   advances close together, then a long pause" beat pattern.
+2. Hover pause/resume (`mouseenter`/`mouseleave` on the slider root)
+   always threw away elapsed progress and restarted a full fresh delay on
+   every resume. The homepage's centered logo overlay sits visually on
+   top of the slider but is a DOM sibling, not a descendant (confirmed
+   via `elementFromPoint`), so a cursor drifting across that boundary
+   repeatedly re-triggers `mouseleave`/`mouseenter` on the slider,
+   repeatedly resetting the countdown and producing unpredictable gaps.
+
+**Fix:** switched from `setInterval` to a `setTimeout` chain that tracks
+remaining time explicitly — `stopAutoplay()` records how much of the
+current wait was left, `startAutoplay()` resumes from there (rather than
+restarting the full delay), and `startAutoplay()` is now a no-op while a
+timer is already pending, making it safe to call redundantly. Explicit
+user interaction (arrows/dots/swipe) still forces a full fresh interval
+via `restartAutoplay()`, unchanged. Verified: a duplicate `mouseenter`/
+`mouseleave` dispatch with no event in between now safely no-ops in both
+directions (confirmed net-zero extra timers); a brief 1-second hover over
+real slide content mid-cycle added exactly ~1 second to that one cycle
+and then resumed a perfectly steady 4000ms cadence for every subsequent
+cycle (checked over 4 consecutive advances).
+
+Files changed: `js/slider.js` (both `independent-static-site/` and
+`public_html_ready/`). Re-ran the full regression suite after both fixes:
+1,182 image aspect-ratio checks (0 mismatches), 204 overflow checks
+(0 issues), 34-page console/error sweep (0 failures), interaction sweep
+(0 errors) — all clean. `public_html_ready.zip` rebuilt and re-verified.
+
+Note: the live reference site (https://carolinarcuellar.com/) could not
+be reached from this environment (no outbound network access to that
+domain), so the fixed behavior could not be directly diff'd against it
+frame-for-frame. The fixes were instead verified against the concrete,
+reproducible defects found in the code and confirmed via instrumentation
+(no third slide ever intersects the viewport; timer count never exceeds
+one; advance intervals are consistently ~4000ms apart except for
+intentional hover-pauses).
+
 ---
 
 ## Summary
